@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Accueil · Les Cast Codeurs (Fréquence JVM)</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --poster: #0d1b2a;
+      --poster-alt: #162a42;
+      --poster-ink: #f8fafc;
+      --poster-muted: #b6c4d6;
+
+      --bg: #f7f9fc;
+      --surface: #ffffff;
+      --card-bg: #0d1b2a;
+      --rule: #dce2ec;
+      --ink: #111827;
+      --muted: #4b5563;
+      --accent: #e86314;
+      --accent-hover: #f57322;
+      --accent-ink: #ffffff;
+
+      --chart-1: #e86314;
+      --chart-2: #0d9488;
+      --chart-3: #1e40af;
+      --chart-4: #7c3aed;
+
+      --font-display: 'Space Grotesk', system-ui, sans-serif;
+      --font-body: 'DM Sans', system-ui, sans-serif;
+
+      --text-heading: clamp(1.5rem, 2.2vw, 1.875rem);
+      --text-body: 1rem;
+      --text-sm: 0.875rem;
+
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --container: 1180px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      font-size: var(--text-body);
+      line-height: 1.65;
+      color: var(--ink);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+    body.has-player { padding-bottom: 112px; }
+
+    h1, h2, h3, h4 { margin: 0; font-family: var(--font-display); letter-spacing: -0.025em; line-height: 1.1; }
+    h2 { font-size: var(--text-heading); font-weight: 700; }
+    h3 { font-family: var(--font-body); font-size: var(--text-body); font-weight: 700; }
+    h4 { font-family: var(--font-body); font-size: var(--text-body); font-weight: 600; }
+    p { margin: 0; max-width: 65ch; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+    .tabular-num, .tabular-time { font-variant-numeric: tabular-nums; }
+    .container { width: min(var(--container), calc(100% - 2.5rem)); margin-inline: auto; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+    /* Header over deep marine poster */
+    .site-header {
+      position: fixed;
+      inset-block-start: 0;
+      inset-inline: 0;
+      z-index: 40;
+      padding-block: 1rem;
+      background-color: #0d1b2a;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+    }
+    .site-header.is-scrolled {
+      background-color: #0d1b2a;
+      border-bottom-color: rgba(255, 255, 255, 0.16);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+    }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.7rem;
+      color: var(--poster-ink);
+      text-decoration: none;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.25rem;
+      white-space: nowrap;
+    }
+    .brand img { width: 34px; height: 34px; display: block; }
+    .nav-links { display: flex; align-items: center; gap: 1.75rem; list-style: none; margin: 0; padding: 0; }
+    .nav-links a {
+      color: var(--poster-muted);
+      text-decoration: none;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding-block: 0.25rem;
+      position: relative;
+      white-space: nowrap;
+      transition: color 160ms var(--ease-out);
+    }
+    .nav-links a:hover, .nav-links a[aria-current="page"] { color: var(--poster-ink); }
+    .nav-links a[aria-current="page"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      inset-block-end: -2px;
+      border-block-end: 2px solid var(--accent);
+    }
+    .nav-links .nav-sponsor { color: #ff9c5e; font-weight: 700; }
+    .menu-btn {
+      display: none;
+      background: var(--poster-alt);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: var(--poster-ink);
+      padding: 0.45rem 0.85rem;
+      border-radius: 6px;
+      font-size: var(--text-sm);
+      cursor: pointer;
+    }
+    .mobile-menu {
+      position: fixed;
+      inset: 4.5rem 1rem auto auto;
+      margin: 0;
+      padding: 0.5rem;
+      min-width: 13rem;
+      background: var(--poster);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      color: var(--poster-ink);
+    }
+    .mobile-menu:not(:is(:popover-open, .\:popover-open)) { display: none; }
+    .mobile-menu a { display: block; padding: 0.65rem 0.85rem; color: var(--poster-ink); text-decoration: none; border-radius: 6px; }
+    .mobile-menu a[aria-current="page"] { color: #ff9c5e; background: var(--poster-alt); }
+    @media (max-width: 760px) {
+      .nav-links { display: none; }
+      .menu-btn { display: inline-flex; }
+    }
+
+    /* Buttons */
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.85rem 1.65rem;
+      background: var(--accent);
+      color: var(--accent-ink);
+      border: none;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: var(--text-body);
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease-out), transform 160ms var(--ease-out);
+    }
+    .btn-primary:hover { background: var(--accent-hover); color: var(--accent-ink); transform: translateY(-1px); }
+    .text-action {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--accent);
+      font-weight: 700;
+      font-size: var(--text-sm);
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    .text-action-muted { color: var(--muted); font-size: var(--text-sm); text-decoration: underline; text-underline-offset: 4px; }
+
+    /* Poster Hero (full-bleed chromatic color block) */
+    .poster-hero {
+      position: relative;
+      background: var(--poster);
+      color: var(--poster-ink);
+      padding-top: 7.5rem;
+      padding-bottom: 4.5rem;
+      min-height: 82dvh;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+    }
+    .poster-graphic {
+      position: absolute;
+      inset-inline-end: -6%;
+      inset-block-end: -10%;
+      width: min(64vw, 680px);
+      height: auto;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .poster-hero-inner {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.65fr);
+      gap: 3rem;
+      align-items: end;
+    }
+    .poster-mascot {
+      position: relative;
+      justify-self: end;
+      width: clamp(220px, 24vw, 330px);
+      height: auto;
+      z-index: 2;
+      filter: drop-shadow(0 28px 40px rgba(0, 0, 0, 0.45));
+    }
+    .poster-content { position: relative; z-index: 3; }
+    .poster-content h1 {
+      font-size: clamp(2.85rem, 6.2vw, 5.5rem);
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      line-height: 0.96;
+      color: var(--poster-ink);
+    }
+    .poster-content p { color: var(--poster-muted); margin-block: 1.5rem 2rem; max-width: 44ch; }
+
+    /* Marine subpage crown */
+    .marine-crown {
+      background: var(--poster);
+      color: var(--poster-ink);
+      padding-top: 7.5rem;
+      padding-bottom: 2.75rem;
+    }
+    .marine-crown h1 { font-size: clamp(2.4rem, 5vw, 3.6rem); color: var(--poster-ink); }
+    .marine-crown p { color: var(--poster-muted); margin-top: 0.75rem; }
+
+    /* Reading Canvas Sections */
+    .band { padding-block: 4.5rem; }
+    .band-white { background: var(--surface); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+    .lead-episode-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 3rem;
+      align-items: start;
+    }
+    .lead-meta { color: var(--muted); font-size: var(--text-sm); margin-bottom: 0.65rem; }
+    .lead-episode-grid h2 { font-size: clamp(1.9rem, 3vw, 2.4rem); margin-bottom: 1rem; }
+    .lead-episode-grid p { color: var(--muted); margin-bottom: 1.5rem; }
+    .chapter-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rule); }
+    .chapter-row { border-bottom: 1px solid var(--rule); }
+    .chapter-jump {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 3.75rem minmax(0, 1fr);
+      gap: 1rem;
+      text-align: left;
+      padding: 0.9rem 0.25rem;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      color: var(--ink);
+      transition: color 160ms var(--ease-out);
+    }
+    .chapter-jump:hover { color: var(--accent); }
+    .tabular-time { color: var(--accent); font-size: var(--text-sm); font-weight: 700; }
+
+    /* Accent band */
+    .copper-cta-band {
+      background: var(--poster-alt);
+      color: var(--poster-ink);
+      padding-block: 4rem;
+    }
+    .copper-cta-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2rem; }
+    .copper-cta-band p { color: var(--poster-muted); margin-top: 0.6rem; }
+
+    /* Archive rows */
+    .archive-row {
+      display: grid;
+      grid-template-columns: 180px minmax(0, 1fr);
+      gap: 2rem;
+      padding-block: 1.75rem;
+      border-bottom: 1px solid var(--rule);
+    }
+    .archive-meta { display: flex; flex-direction: column; gap: 0.2rem; color: var(--muted); font-size: var(--text-sm); }
+    .title-link-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      text-align: left;
+      font-family: var(--font-display);
+      font-size: var(--text-heading);
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .title-link-btn:hover { color: var(--accent); }
+    .archive-body p { color: var(--muted); margin-block: 0.7rem 1rem; }
+    .archive-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
+    .archive-hosts { color: var(--muted); font-size: var(--text-sm); margin-left: auto; }
+
+    /* Team */
+    .team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 2.25rem 2rem; padding-block: 2.75rem; }
+    .team-card { display: flex; gap: 1.1rem; padding-bottom: 1.75rem; border-bottom: 1px solid var(--rule); }
+    .team-avatar { width: 68px; height: 68px; border-radius: 10px; object-fit: cover; flex-shrink: 0; background: var(--rule); }
+    .team-role { color: var(--accent); font-size: var(--text-sm); font-weight: 600; margin-block: 0.2rem 0.6rem; }
+    .team-info p { color: var(--muted); }
+    .team-info .team-role { color: var(--accent); }
+    .team-links { display: flex; gap: 1rem; margin-top: 0.65rem; font-size: var(--text-sm); }
+
+    /* Sponsor Explorer */
+    .sponsor-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.5rem; }
+    .segmented { display: inline-flex; background: var(--poster-alt); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; padding: 3px; }
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--poster-muted);
+      padding: 0.45rem 1rem;
+      border-radius: 6px;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+    .segmented button[aria-pressed="true"] { background: var(--accent); color: #ffffff; }
+    .explorer-tabs { display: flex; gap: 1.75rem; overflow-x: auto; border-bottom: 1px solid var(--rule); margin-block: 2rem 2rem; }
+    .explorer-tab {
+      flex: none;
+      background: none;
+      border: none;
+      padding: 0.85rem 0.1rem;
+      color: var(--muted);
+      font-weight: 600;
+      cursor: pointer;
+      position: relative;
+      white-space: nowrap;
+    }
+    .explorer-tab:hover, .explorer-tab[aria-selected="true"] { color: var(--ink); }
+    .explorer-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      inset-block-end: 0;
+      border-block-end: 3px solid var(--accent);
+    }
+    .search-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; margin-bottom: 0.75rem; }
+    .field, select, textarea {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      padding: 0.72rem 0.9rem;
+      color: var(--ink);
+    }
+    .field:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; }
+    .filters-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+    .presets-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1.15rem; margin-bottom: 1.5rem; align-items: center; }
+    .preset-link {
+      background: none;
+      border: none;
+      padding: 0.2rem 0;
+      color: var(--muted);
+      font-size: var(--text-sm);
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-color: var(--rule);
+      text-underline-offset: 4px;
+    }
+    .preset-link:hover { color: var(--accent); text-decoration-color: var(--accent); }
+    .muted-meta { color: var(--muted); font-size: var(--text-sm); }
+
+    .result-row { padding-block: 1.35rem; border-bottom: 1px solid var(--rule); }
+    .result-row:first-child { border-top: 1px solid var(--rule); }
+    .result-header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.45rem; }
+    .result-meta { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; color: var(--muted); font-size: var(--text-sm); }
+    .result-score { color: var(--accent); font-size: var(--text-sm); font-weight: 700; }
+    .result-excerpt { margin-bottom: 0.65rem; }
+    .result-actions { display: flex; align-items: center; gap: 1.25rem; }
+    .result-scope { color: var(--muted); font-size: var(--text-sm); }
+
+    .ask-answer-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 2.5rem; margin-top: 2rem; padding-top: 2rem; border-top: 1px solid var(--rule); }
+    .ask-synthesis-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1rem; gap: 1rem; }
+    .ask-points { margin-top: 1.5rem; display: grid; gap: 1.25rem; }
+    .ask-point p { color: var(--muted); margin-top: 0.3rem; }
+    .citation-link { background: none; border: none; padding: 0; color: var(--accent); font-size: var(--text-sm); font-weight: 700; cursor: pointer; }
+    .ask-source-list { margin-top: 1rem; display: grid; gap: 1.15rem; }
+    .ask-source-item { padding-bottom: 1rem; border-bottom: 1px solid var(--rule); }
+    .ask-source-item p { color: var(--muted); margin-top: 0.35rem; }
+
+    .trends-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+    .trends-toolbar select { width: auto; min-width: 210px; }
+    .chart-wrap { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 1.25rem; }
+    .trends-legend { display: flex; flex-wrap: wrap; gap: 1rem 2rem; margin-top: 1rem; font-size: var(--text-sm); }
+    .legend-item { display: inline-flex; align-items: center; gap: 0.5rem; }
+    .legend-swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+    .drill-heading { font-weight: 700; margin: 1.5rem 0 0.75rem; }
+    .drill-list { border-top: 1px solid var(--rule); }
+    .drill-row { padding-block: 0.85rem; border-bottom: 1px solid var(--rule); }
+    .drill-row p { color: var(--muted); margin-top: 0.25rem; }
+
+    .split-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+    .ep-select-row {
+      width: 100%;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      padding: 0.95rem 0.5rem;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--rule);
+      cursor: pointer;
+      color: var(--muted);
+    }
+    .ep-select-row:first-child { border-top: 1px solid var(--rule); }
+    .ep-select-row strong { color: var(--ink); font-weight: 600; }
+    .ep-select-row.is-selected { border-left: 3px solid var(--accent); padding-left: 0.85rem; background: var(--surface); }
+    .chapters-detail-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 1.25rem; }
+    .chapters-timeline { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rule); }
+    .chapters-timeline li { border-bottom: 1px solid var(--rule); }
+    .json-preview { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 1.25rem; overflow-x: auto; font-size: var(--text-sm); }
+
+    .clips-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 2.5rem; align-items: start; }
+    .cue-option { display: flex; gap: 0.7rem; align-items: flex-start; padding-block: 0.6rem; border-bottom: 1px solid var(--rule); cursor: pointer; font-size: var(--text-sm); }
+    .cue-option input { margin-top: 0.25rem; accent-color: var(--accent); }
+    #quote-card-canvas { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--rule); display: block; margin-block: 1rem; }
+
+    .locked-gate { padding-block: 3rem; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 3rem; }
+    .locked-gate p { color: var(--muted); margin-block: 1rem 1.5rem; }
+    .perk-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rule); }
+    .perk-list li { padding-block: 1rem; border-bottom: 1px solid var(--rule); }
+
+    /* Footer */
+    .site-footer { background: var(--poster); color: var(--poster-muted); padding-block: 2.75rem; font-size: var(--text-sm); }
+    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1.5rem; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+    .footer-links a { color: var(--poster-muted); text-decoration: none; }
+    .footer-links a:hover { color: var(--poster-ink); }
+
+    /* Persistent Audio Dock */
+    .audio-dock {
+      position: fixed;
+      inset: auto 0 0 0;
+      z-index: 50;
+      background: var(--poster);
+      color: var(--poster-ink);
+      border-top: 2px solid var(--accent);
+      padding-block: 0.75rem;
+    }
+    .dock-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; }
+    .dock-info { min-width: 0; flex: 1 1 220px; }
+    .action-btn-reset { background: none; border: none; padding: 0; cursor: pointer; }
+    .dock-title {
+      background: none;
+      border: none;
+      padding: 0;
+      text-align: left;
+      color: var(--poster-ink);
+      font-weight: 700;
+      font-size: var(--text-sm);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+      cursor: pointer;
+    }
+    .dock-title:hover { color: #ff9c5e; text-decoration: underline; text-underline-offset: 3px; }
+
+    /* Episode Detail & Show Notes */
+    .back-link {
+      background: none;
+      border: none;
+      padding: 0;
+      margin-bottom: 1.5rem;
+      color: var(--poster-muted);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .back-link:hover { color: #ff9c5e; }
+    .episode-detail-meta { color: var(--poster-muted); font-size: var(--text-sm); margin-bottom: 0.7rem; }
+    .episode-detail-header h1 { font-size: clamp(2.1rem, 4.4vw, 3.25rem); color: var(--poster-ink); margin-bottom: 0.6rem; }
+    .episode-detail-hosts { color: #ff9c5e; font-size: var(--text-sm); font-weight: 600; margin-bottom: 1.15rem; }
+    .episode-detail-summary { color: var(--poster-muted); margin-bottom: 1.65rem; }
+    .episode-detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
+    .episode-detail-link { color: var(--poster-muted); font-size: var(--text-sm); text-decoration: underline; text-underline-offset: 4px; }
+    .episode-detail-link:hover { color: var(--poster-ink); }
+    .episode-detail-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr);
+      gap: 3.5rem;
+      padding-block: 3rem;
+      align-items: start;
+    }
+    .shownotes-section { margin-bottom: 2.5rem; }
+    .shownotes-section h2 { font-size: var(--text-heading); padding-bottom: 0.55rem; border-bottom: 1px solid var(--rule); margin-bottom: 0.2rem; }
+    .shownotes-list { list-style: none; padding: 0; margin: 0; }
+    .shownotes-list li { padding-block: 0.9rem; border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 0.35rem; }
+    .shownotes-links { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; font-size: var(--text-sm); }
+    .episode-chapters-aside { position: sticky; top: 5.5rem; }
+    .episode-sponsor-note { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); display: grid; gap: 0.5rem; justify-items: start; }
+    .episode-pager {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem;
+      padding-block: 2rem 4rem;
+      border-top: 1px solid var(--rule);
+    }
+    .pager-next { text-align: right; }
+    .pager-btn { background: none; border: none; padding: 0; text-align: inherit; color: var(--ink); cursor: pointer; display: inline-flex; flex-direction: column; gap: 0.25rem; }
+    .pager-btn:hover strong { color: var(--accent); }
+    .pager-dir { color: var(--muted); font-size: var(--text-sm); }
+    .dock-chapter { color: var(--poster-muted); font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dock-controls { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+    .dock-btn { background: var(--poster-alt); border: 1px solid rgba(255, 255, 255, 0.2); color: var(--poster-ink); padding: 0.35rem 0.65rem; border-radius: 6px; font-size: var(--text-sm); cursor: pointer; }
+    .dock-btn-play { background: var(--accent); color: #ffffff; border-color: var(--accent); font-weight: 700; }
+    .dock-seek { width: 130px; accent-color: var(--accent); }
+    .dock-speed { width: auto; background: var(--poster-alt); color: var(--poster-ink); border-color: rgba(255, 255, 255, 0.2); padding: 0.3rem 0.5rem; font-size: var(--text-sm); }
+
+    @media (max-width: 960px) {
+      .poster-hero { min-height: auto; padding-top: 6.5rem; padding-bottom: 3rem; }
+      .poster-hero-inner { grid-template-columns: 1fr; gap: 2rem; }
+      .poster-mascot { justify-self: end; width: 200px; }
+      .poster-graphic { width: 100%; inset-inline-end: -20%; }
+      .lead-episode-grid, .ask-answer-grid, .split-grid, .clips-grid, .locked-gate, .episode-detail-grid, .episode-pager { grid-template-columns: 1fr; }
+      .episode-chapters-aside { position: static; }
+      .pager-next { text-align: left; }
+      .archive-row { grid-template-columns: 1fr; gap: 0.5rem; }
+      .archive-hosts { margin-left: 0; }
+      .filters-row { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body data-proposal-title="Les Cast Codeurs">
+  <header class="site-header" data-site-header>
+    <div class="container header-inner">
+      <a href="#" class="brand" data-nav-view="accueil">
+        <img src="./assets/modern-lcc-logo.svg" alt="" width="34" height="34">
+        <span>Les Cast Codeurs</span>
+      </a>
+      <nav aria-label="Navigation principale">
+        <ul class="nav-links">
+          <li><a href="#accueil" data-nav-view="accueil">Accueil</a></li>
+          <li><a href="#episodes" data-nav-view="episodes">Épisodes</a></li>
+          <li><a href="#equipe" data-nav-view="equipe">Équipe</a></li>
+          <li><a href="#sponsors" data-nav-view="sponsors" class="nav-sponsor">Espace Sponsors</a></li>
+        </ul>
+        <button type="button" class="menu-btn" popovertarget="mobile-nav-menu">Menu</button>
+        <nav id="mobile-nav-menu" class="mobile-menu" popover="auto" aria-label="Navigation mobile">
+          <a href="#accueil" data-nav-view="accueil">Accueil</a>
+          <a href="#episodes" data-nav-view="episodes">Épisodes</a>
+          <a href="#equipe" data-nav-view="equipe">Équipe</a>
+          <a href="#sponsors" data-nav-view="sponsors">Espace Sponsors</a>
+        </nav>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div data-view-panel="accueil">
+      <section class="poster-hero">
+        <svg class="poster-graphic" viewBox="0 0 600 600" fill="none" aria-hidden="true">
+          <circle cx="380" cy="360" r="180" stroke="#e86314" stroke-opacity="0.32" stroke-width="2"/>
+          <circle cx="380" cy="360" r="260" stroke="#e86314" stroke-opacity="0.18" stroke-width="2"/>
+          <circle cx="380" cy="360" r="340" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+        </svg>
+        <div class="container poster-hero-inner">
+          <div class="poster-content">
+            <h1>Le podcast Java et tech en français.</h1>
+            <p>Actualités JVM, architecture logicielle, cloud et IA racontées par et pour les développeurs.</p>
+            <button type="button" class="btn-primary" data-play-episode="346" data-play-sec="0">Écouter l'épisode 346</button>
+          </div>
+          <img class="poster-mascot" src="./assets/modern-lcc-logo.svg" alt="Mascotte Les Cast Codeurs">
+        </div>
+      </section>
+
+      <section class="band band-white">
+        <div class="container lead-episode-grid">
+          <div>
+            <p class="lead-meta tabular-num">Épisode 346 · 15/12/2026 · 1 h 15 min</p>
+            <h2><button type="button" class="title-link-btn" data-open-episode="346">Un lapin râle contre Rust</button></h2>
+            <p>Quarkus 4.0, Spring Boot 4.2, Stream-Source pour les virtual threads, Java 21 en production selon Datadog, crypto post-quantique, PostgreSQL 19 et retour du Nabaztag.</p>
+            <div style="display:flex; flex-wrap:wrap; gap:1.25rem; align-items:center;">
+              <button type="button" class="text-action" data-open-episode="346">Lire les show notes</button>
+              <button type="button" class="text-action-muted action-btn-reset" data-play-episode="346" data-play-sec="0">Lancer l'épisode complet</button>
+            </div>
+          </div>
+          <div>
+            <h3 style="margin-bottom:0.75rem;">Chapitres clés</h3>
+            <ul class="chapter-list" data-latest-chapters></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="copper-cta-band">
+        <div class="container copper-cta-inner">
+          <div>
+            <h2 style="color:#f8fafc;">Fouillez dix-sept ans d'archives transcrites</h2>
+            <p>Les sponsors bénéficient de la recherche hybride horodatée, des synthèses sourcées et du suivi des tendances 2009 à 2026.</p>
+          </div>
+          <button type="button" class="btn-primary" data-nav-view="sponsors">Accéder à l'Espace Sponsors</button>
+        </div>
+      </section>
+    </div>
+
+    <div data-view-panel="episodes" hidden>
+      <div class="marine-crown">
+        <div class="container">
+          <h1>Épisodes</h1>
+          <p>Toutes les émissions de news et interviews du podcast.</p>
+        </div>
+      </div>
+      <div class="container" style="padding-block: 2.5rem 5rem;" data-episodes-archive></div>
+    </div>
+
+    <div data-view-panel="episode" hidden>
+      <div class="marine-crown">
+        <div class="container" data-episode-detail-header></div>
+      </div>
+      <div class="container" data-episode-detail></div>
+    </div>
+
+    <div data-view-panel="equipe" hidden>
+      <div class="marine-crown">
+        <div class="container">
+          <h1>L'équipe</h1>
+          <p>Les animateurs et anciens complices derrière le micro depuis 2009.</p>
+        </div>
+      </div>
+      <div class="container">
+        <div class="team-grid" data-team-active></div>
+        <h2 style="margin-top: 1.5rem;">Alumni</h2>
+        <div class="team-grid" data-team-alumni></div>
+      </div>
+    </div>
+
+    <div data-view-panel="sponsors" hidden>
+      <div class="marine-crown">
+        <div class="container">
+          <h1>Espace Sponsors</h1>
+          <p>Explorez 346 épisodes transcrits, interrogez Gemini sur les archives et comparez l'évolution des technologies.</p>
+          <div class="sponsor-bar">
+            <div class="segmented" role="group" aria-label="Aperçu d'accès">
+              <button type="button" data-sponsor-mode="sponsor" aria-pressed="true">Vue Sponsor (connecté)</button>
+              <button type="button" data-sponsor-mode="visitor" aria-pressed="false">Vue Visiteur (accès réservé)</button>
+            </div>
+            <span class="tabular-num" style="color:var(--poster-muted); font-size:var(--text-sm);">346 épisodes · 438 heures indexées</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="container" style="padding-bottom: 5rem;">
+        <div data-sponsor-unlocked>
+          <div class="explorer-tabs" role="tablist" aria-label="Outils d'exploration" data-explorer-tablist>
+            <button type="button" role="tab" class="explorer-tab" id="fj-tab-search" aria-selected="true" data-explorer-tab="search">Recherche hybride</button>
+            <button type="button" role="tab" class="explorer-tab" id="fj-tab-ask" aria-selected="false" data-explorer-tab="ask">Ask LCC</button>
+            <button type="button" role="tab" class="explorer-tab" id="fj-tab-trends" aria-selected="false" data-explorer-tab="trends">Tendances 2009 à 2026</button>
+            <button type="button" role="tab" class="explorer-tab" id="fj-tab-chapters" aria-selected="false" data-explorer-tab="chapters">Chapitres</button>
+            <button type="button" role="tab" class="explorer-tab" id="fj-tab-clips" aria-selected="false" data-explorer-tab="clips">Studio Clips</button>
+          </div>
+
+          <section role="tabpanel" aria-labelledby="fj-tab-search" data-explorer-panel="search">
+            <form data-search-form>
+              <div class="search-controls">
+                <label class="visually-hidden" for="fj-q">Rechercher dans les transcriptions</label>
+                <input id="fj-q" type="search" class="field" placeholder="Quarkus 4, Virtual Threads, Rust, Jakarta EE..." data-search-input>
+                <button type="submit" class="btn-primary">Rechercher</button>
+              </div>
+              <div class="filters-row">
+                <select aria-label="Mode" data-search-mode>
+                  <option value="hybrid">Hybride (FTS5 + Vecteurs)</option>
+                  <option value="keyword">Mots-clés (SQLite FTS5)</option>
+                  <option value="semantic">Sémantique (Gemini)</option>
+                </select>
+                <select aria-label="Période" data-search-year>
+                  <option value="">Depuis 2009</option>
+                  <option value="2025">Depuis 2025</option>
+                  <option value="2026">Année 2026</option>
+                </select>
+                <select aria-label="Format" data-search-format>
+                  <option value="all">Tous les formats</option>
+                  <option value="news">Émissions News</option>
+                  <option value="interview">Interviews</option>
+                </select>
+              </div>
+            </form>
+            <div class="presets-row" data-search-presets></div>
+            <p class="muted-meta" style="margin-bottom: 1rem;" data-search-count></p>
+            <div data-search-results></div>
+          </section>
+
+          <section role="tabpanel" aria-labelledby="fj-tab-ask" data-explorer-panel="ask" hidden>
+            <form data-ask-form>
+              <label for="fj-ask" style="display:block; margin-bottom:0.5rem; font-weight:600;">Posez une question ouverte sur les archives</label>
+              <textarea id="fj-ask" rows="2" placeholder="Comment leur avis sur Rust a-t-il évolué ?" data-ask-input></textarea>
+              <div style="margin-top:0.85rem;">
+                <button type="submit" class="btn-primary">Interroger les archives</button>
+              </div>
+            </form>
+            <div class="presets-row" style="margin-top:1.25rem;" data-ask-presets></div>
+            <div data-ask-output></div>
+          </section>
+
+          <section role="tabpanel" aria-labelledby="fj-tab-trends" data-explorer-panel="trends" hidden>
+            <div class="trends-toolbar">
+              <div class="presets-row" style="margin:0;" data-trends-presets></div>
+              <select aria-label="Métrique" data-trends-metric>
+                <option value="values">Épisodes par an</option>
+                <option value="mentions">Mentions totales par an</option>
+              </select>
+            </div>
+            <div class="chart-wrap" data-trends-chart></div>
+            <div class="trends-legend" data-trends-legend></div>
+            <div data-trends-drilldown></div>
+          </section>
+
+          <section role="tabpanel" aria-labelledby="fj-tab-chapters" data-explorer-panel="chapters" hidden>
+            <div class="split-grid">
+              <div data-chapters-ep-list></div>
+              <div data-chapters-detail></div>
+            </div>
+          </section>
+
+          <section role="tabpanel" aria-labelledby="fj-tab-clips" data-explorer-panel="clips" hidden>
+            <div class="clips-grid">
+              <div>
+                <h3 style="margin-bottom:0.75rem;">Sélectionner des extraits de l'épisode 346</h3>
+                <div data-clip-cues style="margin-bottom:1.25rem;"></div>
+                <label for="fj-clip-edit" style="display:block; margin-bottom:0.4rem; font-size:var(--text-sm); color:var(--muted);">Texte de la citation</label>
+                <textarea id="fj-clip-edit" rows="4" data-clip-editor></textarea>
+              </div>
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem;">
+                  <h3>Carte de citation</h3>
+                  <select aria-label="Palette" style="width:auto;" data-clip-palette>
+                    <option value="marine">Marine JVM</option>
+                    <option value="light">Papier clair</option>
+                    <option value="dark">Studio sombre</option>
+                  </select>
+                </div>
+                <canvas id="quote-card-canvas" width="1200" height="630"></canvas>
+                <button type="button" class="btn-primary" data-clip-download>Télécharger la carte PNG</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div data-sponsor-locked hidden>
+          <div class="locked-gate">
+            <div>
+              <h2>Outils d'exploration réservés aux sponsors</h2>
+              <p>Le podcast et les show notes restent gratuits pour toute la communauté. En devenant sponsor, vous accédez à la recherche avancée, aux synthèses sourcées et aux tendances depuis 2009.</p>
+              <a href="https://www.patreon.com/LesCastCodeurs" target="_blank" rel="noopener" class="btn-primary">Devenir sponsor</a>
+            </div>
+            <ul class="perk-list">
+              <li>Recherche hybride mots-clés et vecteurs sur 346 épisodes.</li>
+              <li>Réponses sourcées Ask LCC liées directement au lecteur audio.</li>
+              <li>Analyse comparative des sujets technologiques sur dix-sept ans.</li>
+              <li>Export de chapitres Podcasting 2.0 et cartes de citation PNG.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Les Cast Codeurs. Podcast Java et développement logiciel en français depuis 2009.</span>
+      <div class="footer-links">
+        <a href="https://lescastcodeurs.com/podcast-rss" target="_blank" rel="noopener">Flux RSS</a>
+        <a href="https://www.youtube.com/@lescastcodeurs" target="_blank" rel="noopener">YouTube</a>
+        <a href="https://bsky.app/profile/lescastcodeurs.com" target="_blank" rel="noopener">Bluesky</a>
+        <a href="https://www.patreon.com/LesCastCodeurs" target="_blank" rel="noopener">Patreon</a>
+      </div>
+    </div>
+  </footer>
+
+  <aside id="audio-dock" class="audio-dock" aria-label="Lecteur audio" hidden>
+    <div class="container dock-inner">
+      <div class="dock-info">
+        <button type="button" class="dock-title" data-dock-title data-open-episode="346">Épisode</button>
+        <div class="dock-chapter" data-dock-chapter></div>
+      </div>
+      <div class="dock-controls">
+        <button type="button" class="dock-btn" data-dock-rew>-15 s</button>
+        <button type="button" class="dock-btn dock-btn-play" data-dock-toggle>Pause</button>
+        <button type="button" class="dock-btn" data-dock-fwd>+30 s</button>
+        <input type="range" class="dock-seek" min="0" max="4500" value="0" aria-label="Position" data-dock-seek>
+        <span class="tabular-num" style="color:var(--poster-muted); font-size:var(--text-sm);" data-dock-time>00:00 / 75:00</span>
+        <select class="dock-speed" aria-label="Vitesse" data-dock-speed>
+          <option value="1">1×</option>
+          <option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option>
+          <option value="2">2×</option>
+        </select>
+        <button type="button" class="dock-btn" data-open-clip>Clip</button>
+        <button type="button" class="dock-btn" data-dock-close aria-label="Fermer le lecteur">Fermer</button>
+      </div>
+    </div>
+  </aside>
+
+  <script type="module">
+    import { bootProposal } from './shared/proposal-app.js';
+    bootProposal();
+  </script>
+</body>
+</html>

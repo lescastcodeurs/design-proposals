@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Propositions de refonte · Les Cast Codeurs</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --rule: #dce1e8;
+      --ink: #0f172a;
+      --muted: #475569;
+      --accent: #c2410c;
+      --font-display: 'Space Grotesk', system-ui, sans-serif;
+      --font-body: 'Inter', system-ui, sans-serif;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      font-size: 1rem;
+      line-height: 1.6;
+      color: var(--ink);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+    .container { width: min(1160px, calc(100% - 2.5rem)); margin-inline: auto; }
+    h1, h2 { margin: 0; font-family: var(--font-display); letter-spacing: -0.025em; line-height: 1.12; }
+    p { margin: 0; max-width: 64ch; }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    .hub-header {
+      padding-block: 3.5rem 2.5rem;
+      border-bottom: 1px solid var(--rule);
+      background: var(--surface);
+    }
+    .hub-head-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2rem;
+    }
+    .hub-head-row h1 { font-size: clamp(2.2rem, 4.5vw, 3.25rem); margin-bottom: 0.85rem; }
+    .hub-head-row p { color: var(--muted); }
+    .hub-mascot { width: 108px; height: 108px; flex-shrink: 0; }
+
+    .proposals-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.75rem;
+      padding-block: 3rem 4rem;
+    }
+    .proposal-card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 200ms var(--ease-out), border-color 200ms var(--ease-out);
+    }
+    .proposal-card:hover { transform: translateY(-2px); border-color: #94a3b8; }
+
+    .preview-poster {
+      padding: 1.75rem 1.5rem;
+      min-height: 185px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+    .preview-studio { background: #120e0c; color: #f4efea; }
+    .preview-revue { background: #ffffff; color: #0f172a; border-bottom: 1px solid var(--rule); }
+    .preview-frequence { background: #0d1b2a; color: #f8fafc; }
+
+    .preview-title { font-family: var(--font-display); font-size: 1.75rem; font-weight: 700; line-height: 1.05; position: relative; z-index: 2; }
+    .preview-revue .preview-title { font-family: Georgia, serif; font-weight: 600; }
+    .preview-mascot {
+      position: absolute;
+      inset-inline-end: 1rem;
+      inset-block-end: 0.75rem;
+      width: 82px;
+      height: 82px;
+      opacity: 0.95;
+    }
+    .swatches { display: flex; gap: 0.45rem; position: relative; z-index: 2; }
+    .swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(128, 128, 128, 0.35); }
+
+    .card-body {
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      flex: 1;
+    }
+    .card-body h2 { font-size: 1.5rem; }
+    .card-body p { color: var(--muted); font-size: 0.95rem; }
+    .specs-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      border-top: 1px solid var(--rule);
+      font-size: 0.875rem;
+    }
+    .specs-list li {
+      padding-block: 0.55rem;
+      border-bottom: 1px solid var(--rule);
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .specs-list span:first-child { color: var(--muted); }
+    .specs-list span:last-child { font-weight: 600; text-align: right; }
+
+    .card-actions {
+      margin-top: auto;
+      padding-top: 0.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
+    }
+    .btn-open {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.65rem 1.15rem;
+      background: var(--ink);
+      color: #ffffff;
+      text-decoration: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.875rem;
+      transition: background-color 160ms var(--ease-out);
+    }
+    .btn-open:hover { background: var(--accent); }
+    .link-sponsors {
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 0.875rem;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    .hub-footer {
+      border-top: 1px solid var(--rule);
+      padding-block: 2rem;
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+
+    @media (max-width: 960px) {
+      .proposals-grid { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hub-header">
+    <div class="container hub-head-row">
+      <div>
+        <h1>Trois directions pour Les Cast Codeurs</h1>
+        <p>Chaque proposition unifie le site public Jekyll et l'explorateur de transcriptions réservé aux sponsors autour du nouveau logo vectoriel. Les dépôts d'origine restent intacts pendant la sélection.</p>
+      </div>
+      <img class="hub-mascot" src="./assets/modern-lcc-logo.svg" alt="Nouveau logo Les Cast Codeurs" width="108" height="108">
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="proposals-grid">
+      <article class="proposal-card">
+        <div class="preview-poster preview-studio">
+          <div class="preview-title">Studio<br>Broadcast</div>
+          <div class="swatches" aria-label="Palette">
+            <span class="swatch" style="background:#120e0c"></span>
+            <span class="swatch" style="background:#1b1512"></span>
+            <span class="swatch" style="background:#f4efea"></span>
+            <span class="swatch" style="background:#f47b1a"></span>
+          </div>
+          <img class="preview-mascot" src="./assets/modern-lcc-logo.svg" alt="" width="82" height="82">
+        </div>
+        <div class="card-body">
+          <h2>Studio Broadcast</h2>
+          <p>Ambiance sombre et chaleureuse inspirée d'une régie audio. La mascotte cuivre rayonne au centre d'un hero plein écran et se prolonge dans un explorateur sponsor façon console.</p>
+          <ul class="specs-list">
+            <li><span>Ouverture</span><span>Hero scénique sombre</span></li>
+            <li><span>Titres</span><span>Bricolage Grotesque</span></li>
+            <li><span>Corps</span><span>Plus Jakarta Sans</span></li>
+            <li><span>Accent</span><span>Cuivre #F47B1A</span></li>
+          </ul>
+          <div class="card-actions">
+            <a class="btn-open" href="./studio-broadcast.html">Voir le site public</a>
+            <a class="link-sponsors" href="./studio-broadcast.html?view=sponsors">Espace Sponsors</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="proposal-card">
+        <div class="preview-poster preview-revue">
+          <div class="preview-title">Revue<br>Technique</div>
+          <div class="swatches" aria-label="Palette">
+            <span class="swatch" style="background:#ffffff"></span>
+            <span class="swatch" style="background:#f4f5f7"></span>
+            <span class="swatch" style="background:#0f172a"></span>
+            <span class="swatch" style="background:#c2410c"></span>
+          </div>
+          <img class="preview-mascot" src="./assets/modern-lcc-logo.svg" alt="" width="82" height="82">
+        </div>
+        <div class="card-body">
+          <h2>Revue Technique</h2>
+          <p>Approche éditoriale directe sans bannière hero : le dernier épisode s'affiche immédiatement au-dessus de la ligne de flottaison, avec mode clair et sombre automatique.</p>
+          <ul class="specs-list">
+            <li><span>Ouverture</span><span>Une éditoriale directe</span></li>
+            <li><span>Titres</span><span>Newsreader (serif)</span></li>
+            <li><span>Corps</span><span>Inter</span></li>
+            <li><span>Accent</span><span>Cuivre brûlé #C2410C</span></li>
+          </ul>
+          <div class="card-actions">
+            <a class="btn-open" href="./revue-technique.html">Voir le site public</a>
+            <a class="link-sponsors" href="./revue-technique.html?view=sponsors">Espace Sponsors</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="proposal-card">
+        <div class="preview-poster preview-frequence">
+          <div class="preview-title">Fréquence<br>JVM</div>
+          <div class="swatches" aria-label="Palette">
+            <span class="swatch" style="background:#0d1b2a"></span>
+            <span class="swatch" style="background:#f7f9fc"></span>
+            <span class="swatch" style="background:#111827"></span>
+            <span class="swatch" style="background:#e86314"></span>
+          </div>
+          <img class="preview-mascot" src="./assets/modern-lcc-logo.svg" alt="" width="82" height="82">
+        </div>
+        <div class="card-body">
+          <h2>Fréquence JVM</h2>
+          <p>Contraste chromatique net entre un bandeau marine profond pour l'ouverture et l'Espace Sponsors, et un fond blanc argenté très lisible pour les archives et notes.</p>
+          <ul class="specs-list">
+            <li><span>Ouverture</span><span>Poster marine plein écran</span></li>
+            <li><span>Titres</span><span>Space Grotesk</span></li>
+            <li><span>Corps</span><span>DM Sans</span></li>
+            <li><span>Accent</span><span>Mandarine #E86314</span></li>
+          </ul>
+          <div class="card-actions">
+            <a class="btn-open" href="./frequence-jvm.html">Voir le site public</a>
+            <a class="link-sponsors" href="./frequence-jvm.html?view=sponsors">Espace Sponsors</a>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="hub-footer">
+    <div class="container">
+      Les données affichées (épisodes 342 à 346, équipe, chapitres) proviennent du dépôt <code>lescastcodeurs.com</code> et des fonctionnalités de <code>lcc-explorer</code>. Chaque prototype inclut la barre de lecture persistante, la bascule Vue Sponsor / Vue Visiteur, la recherche filtrable, Ask LCC, le graphique de tendances et le générateur de cartes de citation.
+    </div>
+  </footer>
+</body>
+</html>
