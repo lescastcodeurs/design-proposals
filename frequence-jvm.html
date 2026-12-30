@@ -509,6 +509,72 @@
     .pager-btn { background: none; border: none; padding: 0; text-align: inherit; color: var(--ink); cursor: pointer; display: inline-flex; flex-direction: column; gap: 0.25rem; }
     .pager-btn:hover strong { color: var(--accent); }
     .pager-dir { color: var(--muted); font-size: var(--text-sm); }
+
+    /* Episodes Toolbar & Pagination */
+    .episodes-toolbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 190px auto;
+      gap: 0.85rem;
+      align-items: center;
+      margin-bottom: 1.5rem;
+    }
+    .btn-secondary-outline {
+      background: transparent;
+      border: 1px solid var(--rule);
+      color: var(--ink);
+      padding: 0.7rem 1.4rem;
+      border-radius: 8px;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Full Manual Show Notes Prose */
+    .shownotes-prose { min-width: 0; }
+    .shownotes-prose h2 {
+      font-size: var(--text-heading);
+      font-family: var(--font-display);
+      margin-top: 2.25rem;
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--rule);
+    }
+    .shownotes-prose h2:first-child { margin-top: 0; }
+    .shownotes-prose h3 {
+      font-size: var(--text-body);
+      font-family: var(--font-body);
+      font-weight: 700;
+      color: var(--accent);
+      margin-top: 1.6rem;
+      margin-bottom: 0.55rem;
+    }
+    .shownotes-prose h4 { font-size: var(--text-body); font-weight: 600; margin-top: 1.15rem; margin-bottom: 0.35rem; }
+    .shownotes-prose p { margin-bottom: 0.9rem; color: var(--ink); overflow-wrap: anywhere; }
+    .shownotes-prose ul, .shownotes-prose ol { margin: 0.35rem 0 1.1rem; padding-left: 1.35rem; max-width: 65ch; }
+    .shownotes-prose ul ul, .shownotes-prose ol ul { margin-top: 0.35rem; margin-bottom: 0.35rem; }
+    .shownotes-prose li { margin-bottom: 0.45rem; color: var(--ink); overflow-wrap: anywhere; }
+    .shownotes-prose a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+    .shownotes-prose code { background: #e9eef5; padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.92em; }
+    .shownotes-prose pre { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 1rem; overflow-x: auto; margin-block: 1rem; }
+    .shownotes-prose pre code { background: none; padding: 0; }
+    .shownotes-prose blockquote { margin: 1rem 0; padding: 0.4rem 0 0.4rem 1.1rem; border-left: 3px solid var(--accent); color: var(--muted); }
+    .shownotes-prose hr { border: none; border-top: 1px solid var(--rule); margin-block: 2rem; }
+
+    /* Sticky Aside Blocks & TOC */
+    .aside-block { margin-bottom: 2rem; }
+    .toc-list { list-style: none; padding: 0; margin: 0.75rem 0 0; border-top: 1px solid var(--rule); }
+    .toc-list li { border-bottom: 1px solid var(--rule); }
+    .toc-list a {
+      display: block;
+      padding: 0.45rem 0;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: var(--text-sm);
+    }
+    .toc-list a:hover { color: var(--accent); }
+    .toc-top a { color: var(--ink); font-weight: 700; }
+    .toc-sub a { padding-left: 0.85rem; }
     .dock-chapter { color: var(--poster-muted); font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dock-controls { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
     .dock-btn { background: var(--poster-alt); border: 1px solid rgba(255, 255, 255, 0.2); color: var(--poster-ink); padding: 0.35rem 0.65rem; border-radius: 6px; font-size: var(--text-sm); cursor: pointer; }
@@ -517,6 +583,7 @@
     .dock-speed { width: auto; background: var(--poster-alt); color: var(--poster-ink); border-color: rgba(255, 255, 255, 0.2); padding: 0.3rem 0.5rem; font-size: var(--text-sm); }
 
     @media (max-width: 960px) {
+      .episodes-toolbar { grid-template-columns: 1fr; }
       .poster-hero { min-height: auto; padding-top: 6.5rem; padding-bottom: 3rem; }
       .poster-hero-inner { grid-template-columns: 1fr; gap: 2rem; }
       .poster-mascot { justify-self: end; width: 200px; }
@@ -579,7 +646,7 @@
       <section class="band band-white">
         <div class="container lead-episode-grid">
           <div>
-            <p class="lead-meta tabular-num">Épisode 346 · 15/12/2026 · 1 h 15 min</p>
+            <p class="lead-meta tabular-num">Épisode 346 · 15/12/2026 · 1 h 40 min</p>
             <h2><button type="button" class="title-link-btn" data-open-episode="346">Un lapin râle contre Rust</button></h2>
             <p>Quarkus 4.0, Spring Boot 4.2, Stream-Source pour les virtual threads, Java 21 en production selon Datadog, crypto post-quantique, PostgreSQL 19 et retour du Nabaztag.</p>
             <div style="display:flex; flex-wrap:wrap; gap:1.25rem; align-items:center;">

@@ -1,11 +1,10 @@
 /**
  * Shared interactive runtime for the three Les Cast Codeurs redesign proposals.
- * Handles unified site navigation, mobile popover menu, Sponsor vs Visitor preview,
- * accessible tablist explorer (Recherche, Ask LCC, Tendances SVG, Chapitres, Clips Canvas),
- * and the persistent bottom audio player dock.
+ * Loads all 346 episodes from ./data/episodes-index.json and lazy-loads full
+ * manually written Markdown show notes from ./data/shownotes/<num>.json.
  */
 import {
-  EPISODES,
+  EPISODES as FALLBACK_EPISODES,
   TEAM,
   SEARCH_CORPUS,
   SEARCH_PRESETS,
@@ -18,8 +17,17 @@ import {
   formatTime
 } from './lcc-data.js';
 
+const sampleChaptersByEp = new Map(
+  FALLBACK_EPISODES.filter((ep) => ep.chapters?.length).map((ep) => [ep.number, ep.chapters])
+);
+
 const state = {
   view: 'accueil',
+  allEpisodes: FALLBACK_EPISODES.slice(),
+  shownotesCache: new Map(),
+  archiveQuery: '',
+  archiveYear: '',
+  archiveLimit: 20,
   currentEpisodeNumber: 346,
   sponsorMode: 'sponsor',
   activeTab: 'search',
@@ -30,16 +38,19 @@ const state = {
   showChapterJson: false,
   selectedCueIds: new Set(['c1', 'c2']),
   player: {
-    episode: EPISODES[0],
+    episode: FALLBACK_EPISODES[0],
     time: 0,
     playing: false,
     speed: 1,
-    timerId: null
+    timerId: null,
+    audioEl: null,
+    usingRealAudio: false,
+    pendingSeek: null
   }
 };
 
 function escapeHtml(str) {
-  return String(str)
+  return String(str ?? '')
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
@@ -48,12 +59,46 @@ function escapeHtml(str) {
 }
 
 function getEpisodeByNumber(num) {
-  return EPISODES.find((ep) => ep.number === Number(num)) || EPISODES[0];
+  const n = Number(num);
+  return state.allEpisodes.find((ep) => ep.number === n) || state.allEpisodes[0] || FALLBACK_EPISODES[0];
+}
+
+function hasEpisode(num) {
+  const n = Number(num);
+  return state.allEpisodes.some((ep) => ep.number === n);
 }
 
 function getCssVar(name, fallback) {
   const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return val || fallback;
+}
+
+/* ---------------- Data Loading ---------------- */
+async function loadEpisodesIndex() {
+  try {
+    const res = await fetch('./data/episodes-index.json');
+    if (!res.ok) return;
+    const list = await res.json();
+    if (!Array.isArray(list) || !list.length) return;
+    state.allEpisodes = list.map((ep) => ({
+      ...ep,
+      chapters: sampleChaptersByEp.get(ep.number) || []
+    }));
+  } catch {
+    /* keep fallback sample episodes */
+  }
+}
+
+async function fetchShowNotes(epNum) {
+  const key = Number(epNum);
+  if (state.shownotesCache.has(key)) {
+    return state.shownotesCache.get(key);
+  }
+  const res = await fetch(`./data/shownotes/${key}.json`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  state.shownotesCache.set(key, data);
+  return data;
 }
 
 /* ---------------- Header Scroll Separation ---------------- */
@@ -92,13 +137,12 @@ function setView(viewName, { updateUrl = true, episodeNum = null } = {}) {
     }
   });
 
-  // Close mobile popover menu if open
   const mobileMenu = document.getElementById('mobile-nav-menu');
   if (mobileMenu && typeof mobileMenu.hidePopover === 'function') {
     try {
       if (mobileMenu.matches(':popover-open')) mobileMenu.hidePopover();
     } catch {
-      /* ignore if browser lacks popover-open selector */
+      /* ignore */
     }
   }
 
@@ -137,6 +181,18 @@ function setView(viewName, { updateUrl = true, episodeNum = null } = {}) {
 
 function initNavigation() {
   document.addEventListener('click', (event) => {
+    const tocLink = event.target.closest('[data-toc-target]');
+    if (tocLink) {
+      event.preventDefault();
+      const targetId = tocLink.dataset.tocTarget;
+      const targetEl = document.getElementById(targetId);
+      if (targetEl) {
+        const y = targetEl.getBoundingClientRect().top + window.scrollY - 92;
+        window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+      }
+      return;
+    }
+
     const navTrigger = event.target.closest('[data-nav-view]');
     if (navTrigger) {
       event.preventDefault();
@@ -180,19 +236,29 @@ function initNavigation() {
   }
 }
 
-/* ---------------- Persistent Audio Player Dock ---------------- */
+/* ---------------- Persistent Audio Player Dock (Real MP3 + Timer Fallback) ---------------- */
 function findActiveChapter(episode, sec) {
-  let current = episode.chapters[0]?.title || '';
+  if (!episode.chapters?.length) return '';
+  let current = episode.chapters[0].title || '';
   for (const ch of episode.chapters) {
     if (sec >= ch.startSec) current = ch.title;
   }
   return current;
 }
 
+function getEffectiveDuration() {
+  const audio = state.player.audioEl;
+  if (state.player.usingRealAudio && audio && Number.isFinite(audio.duration) && audio.duration > 0) {
+    return audio.duration;
+  }
+  return state.player.episode.durationSec || 4500;
+}
+
 function syncPlayerUI() {
   const dock = document.getElementById('audio-dock');
   if (!dock) return;
   const ep = state.player.episode;
+  const dur = getEffectiveDuration();
   const titleEl = dock.querySelector('[data-dock-title]');
   const chapterEl = dock.querySelector('[data-dock-chapter]');
   const timeEl = dock.querySelector('[data-dock-time]');
@@ -204,11 +270,14 @@ function syncPlayerUI() {
     titleEl.dataset.openEpisode = String(ep.number);
     titleEl.setAttribute('title', 'Voir les show notes de cet épisode');
   }
-  if (chapterEl) chapterEl.textContent = findActiveChapter(ep, state.player.time);
-  if (timeEl) timeEl.textContent = `${formatTime(state.player.time)} / ${formatTime(ep.durationSec)}`;
+  if (chapterEl) {
+    const ch = findActiveChapter(ep, state.player.time);
+    chapterEl.textContent = ch || ep.hosts?.join(', ') || ep.date || '';
+  }
+  if (timeEl) timeEl.textContent = `${formatTime(state.player.time)} / ${formatTime(dur)}`;
   if (seekEl) {
-    seekEl.max = String(ep.durationSec);
-    seekEl.value = String(Math.floor(state.player.time));
+    seekEl.max = String(Math.floor(dur));
+    seekEl.value = String(Math.floor(Math.min(state.player.time, dur)));
   }
   if (toggleBtn) {
     toggleBtn.textContent = state.player.playing ? 'Pause' : 'Lecture';
@@ -223,13 +292,15 @@ function stopTimer() {
   }
 }
 
-function startTimer() {
+function startFallbackTimer() {
+  state.player.usingRealAudio = false;
   stopTimer();
   state.player.timerId = window.setInterval(() => {
     if (!state.player.playing) return;
     state.player.time += state.player.speed;
-    if (state.player.time >= state.player.episode.durationSec) {
-      state.player.time = state.player.episode.durationSec;
+    const dur = getEffectiveDuration();
+    if (state.player.time >= dur) {
+      state.player.time = dur;
       state.player.playing = false;
       stopTimer();
     }
@@ -237,62 +308,203 @@ function startTimer() {
   }, 1000);
 }
 
+function seekPlayerTo(sec) {
+  const target = Math.max(0, Math.min(sec, getEffectiveDuration()));
+  state.player.time = target;
+  const audio = state.player.audioEl;
+  if (audio && state.player.usingRealAudio) {
+    if (audio.readyState >= 1) {
+      try { audio.currentTime = target; } catch { /* ignore */ }
+    } else {
+      state.player.pendingSeek = target;
+    }
+  }
+  syncPlayerUI();
+}
+
 function openPlayer(episodeNum, startSec = 0, autoplay = true) {
   const dock = document.getElementById('audio-dock');
   if (!dock) return;
-  state.player.episode = getEpisodeByNumber(episodeNum);
-  state.player.time = Math.max(0, Math.min(startSec, state.player.episode.durationSec));
+  const ep = getEpisodeByNumber(episodeNum);
+  const changedEp = state.player.episode.number !== ep.number;
+  state.player.episode = ep;
+  state.player.time = Math.max(0, Number(startSec) || 0);
   state.player.playing = autoplay;
   dock.hidden = false;
   document.body.classList.add('has-player');
   syncPlayerUI();
-  if (autoplay) startTimer();
+
+  const audio = state.player.audioEl;
+  if (audio && ep.mp3) {
+    stopTimer();
+    state.player.usingRealAudio = true;
+    if (changedEp || !audio.src) {
+      state.player.pendingSeek = state.player.time > 0 ? state.player.time : null;
+      audio.src = ep.mp3;
+      audio.playbackRate = state.player.speed;
+    } else if (state.player.time >= 0) {
+      try { audio.currentTime = state.player.time; } catch { /* ignore */ }
+    }
+    if (autoplay) {
+      audio.play().catch(() => {
+        startFallbackTimer();
+      });
+    }
+  } else if (autoplay) {
+    startFallbackTimer();
+  }
 }
 
 function initAudioDock() {
   const dock = document.getElementById('audio-dock');
   if (!dock) return;
 
+  let audio = document.getElementById('lcc-real-audio');
+  if (!audio) {
+    audio = document.createElement('audio');
+    audio.id = 'lcc-real-audio';
+    audio.preload = 'none';
+    dock.appendChild(audio);
+  }
+  state.player.audioEl = audio;
+
+  audio.addEventListener('loadedmetadata', () => {
+    if (state.player.pendingSeek !== null) {
+      try { audio.currentTime = state.player.pendingSeek; } catch { /* ignore */ }
+      state.player.pendingSeek = null;
+    }
+    syncPlayerUI();
+  });
+
+  audio.addEventListener('timeupdate', () => {
+    if (!state.player.usingRealAudio) return;
+    state.player.time = audio.currentTime;
+    syncPlayerUI();
+  });
+
+  audio.addEventListener('ended', () => {
+    state.player.playing = false;
+    syncPlayerUI();
+  });
+
+  audio.addEventListener('error', () => {
+    if (state.player.playing) {
+      startFallbackTimer();
+    }
+  });
+
   dock.querySelector('[data-dock-toggle]')?.addEventListener('click', () => {
     state.player.playing = !state.player.playing;
-    if (state.player.playing) startTimer();
-    else stopTimer();
+    if (state.player.usingRealAudio && audio.src) {
+      if (state.player.playing) {
+        audio.play().catch(() => startFallbackTimer());
+      } else {
+        audio.pause();
+      }
+    } else {
+      if (state.player.playing) startFallbackTimer();
+      else stopTimer();
+    }
     syncPlayerUI();
   });
 
   dock.querySelector('[data-dock-rew]')?.addEventListener('click', () => {
-    state.player.time = Math.max(0, state.player.time - 15);
-    syncPlayerUI();
+    seekPlayerTo(state.player.time - 15);
   });
 
   dock.querySelector('[data-dock-fwd]')?.addEventListener('click', () => {
-    state.player.time = Math.min(state.player.episode.durationSec, state.player.time + 30);
-    syncPlayerUI();
+    seekPlayerTo(state.player.time + 30);
   });
 
   dock.querySelector('[data-dock-seek]')?.addEventListener('input', (e) => {
-    state.player.time = Number(e.target.value) || 0;
-    syncPlayerUI();
+    seekPlayerTo(Number(e.target.value) || 0);
   });
 
   dock.querySelector('[data-dock-speed]')?.addEventListener('change', (e) => {
-    state.player.speed = Number(e.target.value) || 1;
+    const rate = Number(e.target.value) || 1;
+    state.player.speed = rate;
+    if (audio) audio.playbackRate = rate;
   });
 
   dock.querySelector('[data-dock-close]')?.addEventListener('click', () => {
     state.player.playing = false;
     stopTimer();
+    if (audio) audio.pause();
     dock.hidden = true;
     document.body.classList.remove('has-player');
   });
 }
 
-/* ---------------- Dynamic Content Renderers (Episodes & Team) ---------------- */
+/* ---------------- Dynamic Content Renderers (Episodes Archive & Detail) ---------------- */
+function getFilteredArchive() {
+  const q = state.archiveQuery.trim().toLowerCase();
+  const yr = state.archiveYear ? Number(state.archiveYear) : 0;
+  return state.allEpisodes.filter((ep) => {
+    if (yr && ep.year !== yr) return false;
+    if (!q) return true;
+    const hay = `${ep.number} ${ep.title} ${ep.summary || ''} ${(ep.hosts || []).join(' ')}`.toLowerCase();
+    return q.split(/\s+/).every((tok) => hay.includes(tok));
+  });
+}
+
+function renderArchiveItems() {
+  const listEl = document.querySelector('[data-episodes-list]');
+  const countEl = document.querySelector('[data-episodes-count]');
+  const moreBtn = document.querySelector('[data-episodes-more]');
+  if (!listEl) return;
+
+  const filtered = getFilteredArchive();
+  const slice = filtered.slice(0, state.archiveLimit);
+
+  if (countEl) {
+    countEl.textContent = `${filtered.length} épisode${filtered.length > 1 ? 's' : ''}`;
+  }
+
+  if (!slice.length) {
+    listEl.innerHTML = `<p class="muted-meta" style="padding-block:2rem;">Aucun épisode ne correspond à cette recherche.</p>`;
+  } else {
+    listEl.innerHTML = slice
+      .map(
+        (ep) => `
+        <article class="archive-row">
+          <div class="archive-meta">
+            <span class="tabular-num">Épisode ${ep.number}</span>
+            <span>${escapeHtml(ep.date)}</span>
+            ${ep.duration ? `<span class="tabular-num">${escapeHtml(ep.duration)}</span>` : ''}
+          </div>
+          <div class="archive-body">
+            <h3><button type="button" class="title-link-btn" data-open-episode="${ep.number}">${escapeHtml(ep.shortTitle || ep.title)}</button></h3>
+            ${ep.summary ? `<p>${escapeHtml(ep.summary)}</p>` : ''}
+            <div class="archive-actions">
+              <button type="button" class="text-action" data-open-episode="${ep.number}">Lire les show notes</button>
+              <button type="button" class="text-action-muted action-btn-reset" data-play-episode="${ep.number}" data-play-sec="0">Écouter</button>
+              ${
+                ep.youtube
+                  ? `<a class="text-action-muted" href="https://www.youtube.com/watch?v=${encodeURIComponent(ep.youtube)}" target="_blank" rel="noopener">YouTube</a>`
+                  : ''
+              }
+              ${ep.hosts?.length ? `<span class="archive-hosts">${escapeHtml(ep.hosts.join(', '))}</span>` : ''}
+            </div>
+          </div>
+        </article>`
+      )
+      .join('');
+  }
+
+  if (moreBtn) {
+    const remaining = filtered.length - slice.length;
+    moreBtn.hidden = remaining <= 0;
+    if (remaining > 0) {
+      moreBtn.textContent = `Afficher plus d'épisodes (${remaining} restants)`;
+    }
+  }
+}
+
 function renderPublicEpisodes() {
   const latestChaptersEl = document.querySelector('[data-latest-chapters]');
   if (latestChaptersEl) {
-    const ep = EPISODES[0];
-    latestChaptersEl.innerHTML = ep.chapters
+    const ep = getEpisodeByNumber(346);
+    latestChaptersEl.innerHTML = (ep.chapters || [])
       .slice(0, 5)
       .map(
         (ch) => `
@@ -306,99 +518,105 @@ function renderPublicEpisodes() {
       .join('');
   }
 
-  const archiveList = document.querySelector('[data-episodes-archive]');
-  if (archiveList) {
-    archiveList.innerHTML = EPISODES.map(
-      (ep) => `
-      <article class="archive-row">
-        <div class="archive-meta">
-          <span class="tabular-num">Épisode ${ep.number}</span>
-          <span>${escapeHtml(ep.date)}</span>
-          <span class="tabular-num">${escapeHtml(ep.duration)}</span>
-        </div>
-        <div class="archive-body">
-          <h3><button type="button" class="title-link-btn" data-open-episode="${ep.number}">${escapeHtml(ep.shortTitle)}</button></h3>
-          <p>${escapeHtml(ep.summary)}</p>
-          <div class="archive-actions">
-            <button type="button" class="text-action" data-open-episode="${ep.number}">Lire les show notes</button>
-            <button type="button" class="text-action-muted action-btn-reset" data-play-episode="${ep.number}" data-play-sec="0">Écouter</button>
-            <a class="text-action-muted" href="https://www.youtube.com/watch?v=${encodeURIComponent(ep.youtube)}" target="_blank" rel="noopener">YouTube</a>
-            <span class="archive-hosts">${escapeHtml(ep.hosts.join(', '))}</span>
-          </div>
-        </div>
-      </article>`
-    ).join('');
-  }
+  const archiveWrap = document.querySelector('[data-episodes-archive]');
+  if (!archiveWrap) return;
+
+  const years = Array.from(new Set(state.allEpisodes.map((e) => e.year).filter(Boolean))).sort((a, b) => b - a);
+  archiveWrap.innerHTML = `
+    <div class="episodes-toolbar">
+      <label class="visually-hidden" for="archive-search-input">Filtrer les épisodes</label>
+      <input id="archive-search-input" type="search" class="field" placeholder="Rechercher un titre, un sujet, un numéro ou un hôte..." value="${escapeHtml(state.archiveQuery)}" data-archive-search>
+      <select aria-label="Filtrer par année" data-archive-year>
+        <option value="">Toutes les années</option>
+        ${years.map((y) => `<option value="${y}" ${String(y) === state.archiveYear ? 'selected' : ''}>${y}</option>`).join('')}
+      </select>
+      <span class="muted-meta tabular-num" data-episodes-count></span>
+    </div>
+    <div data-episodes-list></div>
+    <div style="padding-top:2rem; text-align:center;">
+      <button type="button" class="btn-secondary-outline" data-episodes-more hidden>Afficher plus d'épisodes</button>
+    </div>`;
+
+  archiveWrap.querySelector('[data-archive-search]')?.addEventListener('input', (e) => {
+    state.archiveQuery = e.target.value;
+    state.archiveLimit = 20;
+    renderArchiveItems();
+  });
+
+  archiveWrap.querySelector('[data-archive-year]')?.addEventListener('change', (e) => {
+    state.archiveYear = e.target.value;
+    state.archiveLimit = 20;
+    renderArchiveItems();
+  });
+
+  archiveWrap.querySelector('[data-episodes-more]')?.addEventListener('click', () => {
+    state.archiveLimit += 25;
+    renderArchiveItems();
+  });
+
+  renderArchiveItems();
 }
 
-function renderEpisodeDetail(epNum) {
+async function renderEpisodeDetail(epNum) {
   const container = document.querySelector('[data-episode-detail]');
   const headerContainer = document.querySelector('[data-episode-detail-header]');
   if (!container) return;
 
-  const idx = EPISODES.findIndex((item) => item.number === Number(epNum));
-  const ep = idx >= 0 ? EPISODES[idx] : EPISODES[0];
-  const newerEp = idx > 0 ? EPISODES[idx - 1] : null;
-  const olderEp = idx >= 0 && idx < EPISODES.length - 1 ? EPISODES[idx + 1] : null;
+  const idx = state.allEpisodes.findIndex((item) => item.number === Number(epNum));
+  const ep = idx >= 0 ? state.allEpisodes[idx] : state.allEpisodes[0];
+  const newerEp = idx > 0 ? state.allEpisodes[idx - 1] : null;
+  const olderEp = idx >= 0 && idx < state.allEpisodes.length - 1 ? state.allEpisodes[idx + 1] : null;
+
+  const metaParts = [`Épisode ${ep.number}`];
+  if (ep.date) metaParts.push(`Publié le ${ep.date}`);
+  if (ep.recorded) metaParts.push(`Enregistré le ${ep.recorded}`);
+  if (ep.duration) metaParts.push(ep.duration);
 
   const headerHtml = `
     <div class="episode-detail-header">
-      <button type="button" class="back-link" data-nav-view="episodes">← Tous les épisodes</button>
-      <p class="episode-detail-meta tabular-num">Épisode ${ep.number} · Publié le ${escapeHtml(ep.date)} · Enregistré le ${escapeHtml(ep.recorded)} · ${escapeHtml(ep.duration)}</p>
-      <h1>${escapeHtml(ep.shortTitle)}</h1>
-      <p class="episode-detail-hosts">Avec ${escapeHtml(ep.hosts.join(', '))}</p>
-      <p class="episode-detail-summary">${escapeHtml(ep.summary)}</p>
+      <button type="button" class="back-link" data-nav-view="episodes">← Tous les épisodes (${state.allEpisodes.length})</button>
+      <p class="episode-detail-meta tabular-num">${escapeHtml(metaParts.join(' · '))}</p>
+      <h1>${escapeHtml(ep.shortTitle || ep.title)}</h1>
+      ${ep.hosts?.length ? `<p class="episode-detail-hosts">Avec ${escapeHtml(ep.hosts.join(', '))}</p>` : ''}
+      ${ep.summary ? `<p class="episode-detail-summary">${escapeHtml(ep.summary)}</p>` : ''}
       <div class="episode-detail-actions">
         <button type="button" class="btn-primary" data-play-episode="${ep.number}" data-play-sec="0">Écouter l'épisode</button>
-        <a class="episode-detail-link" href="https://www.youtube.com/watch?v=${encodeURIComponent(ep.youtube)}" target="_blank" rel="noopener">Regarder sur YouTube</a>
+        ${
+          ep.youtube
+            ? `<a class="episode-detail-link" href="https://www.youtube.com/watch?v=${encodeURIComponent(ep.youtube)}" target="_blank" rel="noopener">Regarder sur YouTube</a>`
+            : ''
+        }
         <a class="episode-detail-link" href="${ep.mp3}" target="_blank" rel="noopener">Télécharger le MP3</a>
+        ${
+          ep.sourceUrl
+            ? `<a class="episode-detail-link" href="${ep.sourceUrl}" target="_blank" rel="noopener">Source Markdown sur GitHub</a>`
+            : ''
+        }
       </div>
     </div>`;
 
-  if (headerContainer) {
-    headerContainer.innerHTML = headerHtml;
-  }
+  if (headerContainer) headerContainer.innerHTML = headerHtml;
 
-  const showNotesHtml = (ep.showNotes || [])
-    .map(
-      (section) => `
-      <section class="shownotes-section">
-        <h2>${escapeHtml(section.category)}</h2>
-        <ul class="shownotes-list">
-          ${section.items
+  const chaptersHtml = ep.chapters?.length
+    ? `
+      <div class="aside-block">
+        <h3>Chapitres horodatés</h3>
+        <p class="muted-meta" style="margin-top:0.3rem; margin-bottom:0.85rem;">Cliquez sur un repère pour lancer la lecture au bon moment.</p>
+        <ol class="chapter-list">
+          ${ep.chapters
             .map(
-              (item) => `
-              <li>
-                <span class="shownotes-item-title">${escapeHtml(item.title)}</span>
-                ${
-                  item.links?.length
-                    ? `<div class="shownotes-links">${item.links
-                        .map(
-                          (l) =>
-                            `<a href="${l.url}" target="_blank" rel="noopener">${escapeHtml(l.label)}</a>`
-                        )
-                        .join('')}</div>`
-                    : ''
-                }
+              (ch) => `
+              <li class="chapter-row">
+                <button type="button" class="chapter-jump" data-play-episode="${ep.number}" data-play-sec="${ch.startSec}">
+                  <span class="tabular-time">${formatTime(ch.startSec)}</span>
+                  <span class="chapter-name">${escapeHtml(ch.title)}</span>
+                </button>
               </li>`
             )
             .join('')}
-        </ul>
-      </section>`
-    )
-    .join('');
-
-  const chaptersHtml = ep.chapters
-    .map(
-      (ch) => `
-      <li class="chapter-row">
-        <button type="button" class="chapter-jump" data-play-episode="${ep.number}" data-play-sec="${ch.startSec}">
-          <span class="tabular-time">${formatTime(ch.startSec)}</span>
-          <span class="chapter-name">${escapeHtml(ch.title)}</span>
-        </button>
-      </li>`
-    )
-    .join('');
+        </ol>
+      </div>`
+    : '';
 
   const pagerHtml = `
     <nav class="episode-pager" aria-label="Navigation entre épisodes">
@@ -428,19 +646,52 @@ function renderEpisodeDetail(epNum) {
     ${headerContainer ? '' : headerHtml}
     <div class="episode-detail-grid">
       <div class="shownotes-column">
-        ${showNotesHtml || '<p class="muted-meta">Show notes complètes disponibles dans les archives.</p>'}
+        <div class="shownotes-prose" data-shownotes-body>
+          <p class="muted-meta">Chargement des show notes complètes...</p>
+        </div>
       </div>
       <aside class="episode-chapters-aside">
-        <h3>Chapitres horodatés</h3>
-        <p class="muted-meta" style="margin-top:0.3rem; margin-bottom:1rem;">Cliquez sur un repère pour lancer la lecture au bon moment.</p>
-        <ol class="chapter-list">${chaptersHtml}</ol>
+        ${chaptersHtml}
+        <div class="aside-block" data-shownotes-toc hidden></div>
         <div class="episode-sponsor-note">
-          <p class="muted-meta">Besoin de rechercher un mot exact dans cet épisode ?</p>
+          <p class="muted-meta">Besoin de rechercher un sujet ou un mot exact dans les transcriptions ?</p>
           <button type="button" class="text-action" data-nav-view="sponsors">Ouvrir la recherche Sponsors</button>
         </div>
       </aside>
     </div>
     ${pagerHtml}`;
+
+  try {
+    const data = await fetchShowNotes(ep.number);
+    // Avoid overwriting if user already switched to another episode
+    if (state.currentEpisodeNumber !== ep.number) return;
+    const bodyEl = container.querySelector('[data-shownotes-body]');
+    if (bodyEl) bodyEl.innerHTML = data.html;
+
+    const tocEl = container.querySelector('[data-shownotes-toc]');
+    if (tocEl && data.sections?.length) {
+      tocEl.hidden = false;
+      tocEl.innerHTML = `
+        <h3>Sommaire des show notes</h3>
+        <ul class="toc-list">
+          ${data.sections
+            .map(
+              (sec) => `
+              <li class="${sec.level === 3 ? 'toc-sub' : 'toc-top'}">
+                <a href="#${escapeHtml(sec.id)}" data-toc-target="${escapeHtml(sec.id)}">${escapeHtml(sec.text)}</a>
+              </li>`
+            )
+            .join('')}
+        </ul>`;
+    }
+  } catch {
+    const bodyEl = container.querySelector('[data-shownotes-body]');
+    if (bodyEl) {
+      bodyEl.innerHTML = `<p class="muted-meta">Impossible de charger les show notes locales. ${
+        ep.sourceUrl ? `<a href="${ep.sourceUrl}" target="_blank" rel="noopener">Ouvrir le fichier sur GitHub</a>` : ''
+      }</p>`;
+    }
+  }
 }
 
 function renderTeam() {
@@ -597,7 +848,7 @@ function renderSearchResults() {
             Écouter à ${formatTime(item.startSec)}
           </button>
           ${
-            EPISODES.some((ep) => ep.number === item.episode)
+            hasEpisode(item.episode)
               ? `<button type="button" class="text-action-muted action-btn-reset" data-open-episode="${item.episode}">Voir les show notes</button>`
               : ''
           }
@@ -682,9 +933,16 @@ function renderAskAnswer(exampleIdOrQuery) {
             .map(
               (src) => `
               <div class="ask-source-item">
-                <button type="button" class="text-action" data-play-episode="${src.episode}" data-play-sec="${src.startSec}">
-                  Ep #${src.episode} à ${formatTime(src.startSec)}
-                </button>
+                <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center;">
+                  <button type="button" class="text-action" data-play-episode="${src.episode}" data-play-sec="${src.startSec}">
+                    Ep #${src.episode} à ${formatTime(src.startSec)}
+                  </button>
+                  ${
+                    hasEpisode(src.episode)
+                      ? `<button type="button" class="text-action-muted action-btn-reset" data-open-episode="${src.episode}">Show notes</button>`
+                      : ''
+                  }
+                </div>
                 <span class="muted-meta">${escapeHtml(src.speaker)}</span>
                 <p>« ${escapeHtml(src.quote)} »</p>
               </div>`
@@ -747,8 +1005,7 @@ function renderTrendsChart() {
   const activeNames = state.activeTrendTerms.filter((t) => TRENDS_SERIES[t]);
   let maxVal = 5;
   activeNames.forEach((name) => {
-    const arr = TRENDS_SERIES[name][state.trendMetric];
-    arr.forEach((v) => {
+    TRENDS_SERIES[name][state.trendMetric].forEach((v) => {
       if (v > maxVal) maxVal = v;
     });
   });
@@ -760,10 +1017,9 @@ function renderTrendsChart() {
   const gridLines = [0, 0.25, 0.5, 0.75, 1]
     .map((f) => {
       const y = pad.top + plotH * (1 - f);
-      const label = Math.round(maxVal * f);
       return `
         <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="${rule}" stroke-width="1" />
-        <text x="${pad.left - 8}" y="${(y + 4).toFixed(1)}" fill="${muted}" font-size="12" text-anchor="end">${label}</text>`;
+        <text x="${pad.left - 8}" y="${(y + 4).toFixed(1)}" fill="${muted}" font-size="12" text-anchor="end">${Math.round(maxVal * f)}</text>`;
     })
     .join('');
 
@@ -837,9 +1093,16 @@ function renderTrendsChart() {
           .map(
             (h) => `
             <div class="drill-row">
-              <button type="button" class="text-action" data-play-episode="${h.episode}" data-play-sec="${h.startSec}">
-                ${escapeHtml(h.title)} (${formatTime(h.startSec)})
-              </button>
+              <div style="display:flex; flex-wrap:wrap; gap:0.85rem; align-items:center;">
+                <button type="button" class="text-action" data-play-episode="${h.episode}" data-play-sec="${h.startSec}">
+                  ${escapeHtml(h.title)} (${formatTime(h.startSec)})
+                </button>
+                ${
+                  hasEpisode(h.episode)
+                    ? `<button type="button" class="text-action-muted action-btn-reset" data-open-episode="${h.episode}">Show notes</button>`
+                    : ''
+                }
+              </div>
               <p>${escapeHtml(h.note)}</p>
             </div>`
           )
@@ -886,7 +1149,9 @@ function renderChaptersPane() {
   const detailEl = document.querySelector('[data-chapters-detail]');
   if (!listEl || !detailEl) return;
 
-  listEl.innerHTML = EPISODES.slice(0, 4)
+  const chapterEpisodes = FALLBACK_EPISODES.filter((ep) => ep.chapters?.length);
+  listEl.innerHTML = chapterEpisodes
+    .slice(0, 5)
     .map(
       (ep) => `
       <button type="button" class="ep-select-row ${ep.number === state.selectedChapterEpisode ? 'is-selected' : ''}" data-pick-chapter-ep="${ep.number}">
@@ -897,17 +1162,18 @@ function renderChaptersPane() {
     .join('');
 
   const ep = getEpisodeByNumber(state.selectedChapterEpisode);
+  const chapters = ep.chapters?.length ? ep.chapters : sampleChaptersByEp.get(346) || [];
   const jsonPayload = {
     version: '1.2.0',
     title: ep.title,
-    chapters: ep.chapters.map((ch) => ({ startTime: ch.startSec, title: ch.title }))
+    chapters: chapters.map((ch) => ({ startTime: ch.startSec, title: ch.title }))
   };
 
   detailEl.innerHTML = `
     <div class="chapters-detail-head">
       <div>
         <h3>${escapeHtml(ep.title)}</h3>
-        <p class="muted-meta">${escapeHtml(ep.date)} · ${escapeHtml(ep.duration)} · ${escapeHtml(ep.hosts.join(', '))}</p>
+        <p class="muted-meta">${escapeHtml(ep.date)}${ep.duration ? ` · ${escapeHtml(ep.duration)}` : ''}${ep.hosts?.length ? ` · ${escapeHtml(ep.hosts.join(', '))}` : ''}</p>
       </div>
       <div style="display:flex; flex-wrap:wrap; gap:1rem; align-items:center;">
         <button type="button" class="text-action" data-open-episode="${ep.number}">Voir les show notes</button>
@@ -920,7 +1186,7 @@ function renderChaptersPane() {
       state.showChapterJson
         ? `<pre class="json-preview">${escapeHtml(JSON.stringify(jsonPayload, null, 2))}</pre>`
         : `<ol class="chapters-timeline">
-            ${ep.chapters
+            ${chapters
               .map(
                 (ch) => `
                 <li>
@@ -1019,18 +1285,14 @@ function drawQuoteCard() {
   const H = canvas.height;
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
-
-  // Accent bar
   ctx.fillStyle = accent;
   ctx.fillRect(0, 0, 14, H);
 
-  // Mascot logo on right
   const mascot = loadMascotImage();
   if (mascot.complete && mascot.naturalWidth > 0) {
     ctx.drawImage(mascot, W - 260, H - 270, 220, 220);
   }
 
-  // Quote text
   const quote = editor.value.trim() || CLIP_SAMPLE.cues[0].text;
   const headingFont = getCssVar('--font-display', 'sans-serif');
   const bodyFont = getCssVar('--font-body', 'sans-serif');
@@ -1114,7 +1376,7 @@ function initThemeControl() {
       if (val === 'light dark') localStorage.removeItem('lcc-theme');
       else localStorage.setItem('lcc-theme', val);
     } catch {
-      /* ignore storage errors */
+      /* ignore */
     }
     window.requestAnimationFrame(() => {
       renderTrendsChart();
@@ -1138,10 +1400,8 @@ function initThemeControl() {
 }
 
 /* ---------------- Boot ---------------- */
-export function bootProposal() {
+export async function bootProposal() {
   initScrollHeader();
-  renderPublicEpisodes();
-  renderTeam();
   initAudioDock();
   initExplorerTabs();
   initSearch();
@@ -1150,11 +1410,18 @@ export function bootProposal() {
   initChapters();
   initClips();
   initThemeControl();
+  renderTeam();
 
   document.querySelectorAll('[data-sponsor-mode]').forEach((btn) => {
     btn.addEventListener('click', () => setSponsorMode(btn.dataset.sponsorMode));
   });
   setSponsorMode('sponsor');
   setExplorerTab('search');
+
+  await loadEpisodesIndex();
+  renderPublicEpisodes();
+  renderSearchResults();
+  renderAskAnswer('rust');
+  renderTrendsChart();
   initNavigation();
 }
